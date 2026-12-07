@@ -11,38 +11,26 @@ import Link from "next/link"
 import { LoginButton } from "@/components/auth/login-button"
 import { RaizIcon } from "@/components/ui/raiz-icon"
 
-const conversations = [
-  {
-    id: 1,
-    name: "Dra. María González",
-    specialty: "Terapia Psicológica",
-    lastMessage: "Perfecto, nos vemos el viernes a las 3:00 PM",
-    time: "10:30 AM",
-    unread: 0,
-    online: true,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 2,
-    name: "Carlos Mendoza",
-    specialty: "Coach de Vida",
-    lastMessage: "Te envío algunos ejercicios para practicar",
-    time: "Ayer",
-    unread: 2,
-    online: false,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 3,
-    name: "Ana Sofía Ruiz",
-    specialty: "Profesora de Yoga",
-    lastMessage: "¿Cómo te sentiste después de la clase?",
-    time: "Mar 15",
-    unread: 0,
-    online: true,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
+import { getPublicProfessionals } from "@/lib/red-members"
+
+const sampleMessages = [
+  "Perfecto, nos vemos el viernes a las 3:00 PM",
+  "Te envío algunos ejercicios para practicar",
+  "¿Cómo te sentiste después de la sesión?",
 ]
+
+const conversations = getPublicProfessionals()
+  .slice(0, 3)
+  .map((p, idx) => ({
+    id: p.id,
+    name: p.name,
+    specialty: p.specialty,
+    lastMessage: sampleMessages[idx] ?? "Hola, ¿en qué puedo acompañarte?",
+    time: idx === 0 ? "10:30 AM" : idx === 1 ? "Ayer" : "Reciente",
+    unread: idx === 1 ? 2 : 0,
+    online: idx !== 1,
+    avatar: p.image || "/placeholder.svg?height=40&width=40",
+  }))
 
 const messages = [
   {
@@ -188,14 +176,20 @@ export default function MessagesPage() {
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <Avatar className="w-10 h-10">
-                      <AvatarImage src="/placeholder.svg?height=40&width=40" alt="Dra. María González" />
-                      <AvatarFallback>MG</AvatarFallback>
+                      <AvatarImage src={conversations[0]?.avatar || "/placeholder.svg?height=40&width=40"} alt={conversations[0]?.name || "Facilitador/a"} />
+                      <AvatarFallback>
+                        {(conversations[0]?.name || "RC")
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")
+                          .slice(0, 2)}
+                      </AvatarFallback>
                     </Avatar>
                     <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></div>
                   </div>
                   <div>
-                    <h3 className="font-medium">Dra. María González</h3>
-                    <p className="text-sm text-gray-600">En línea • Terapia Psicológica</p>
+                    <h3 className="font-medium">{conversations[0]?.name || "Red Colaborativa"}</h3>
+                    <p className="text-sm text-gray-600">En línea • {conversations[0]?.specialty || "Acompañamiento"}</p>
                   </div>
                 </div>
               </CardHeader>

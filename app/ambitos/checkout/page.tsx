@@ -4,6 +4,7 @@ import React, { useEffect, useState, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { CheckCircle2, AlertTriangle, ArrowRight, ShieldAlert, Sparkles, Building, KeyRound, User, Mail, CreditCard, ChevronRight } from "lucide-react"
+import { getAmbitosFallbackNodes } from "@/lib/red-members"
 
 interface NodeData {
 	nombre_espacio: string
@@ -83,17 +84,18 @@ function CheckoutCallbackContent() {
 			}
 		} catch (err) {
 			console.error("Error al cargar datos bancarios del colaborador", err)
-			// Datos simulados en caso de falla de red
+			const fallbackList = getAmbitosFallbackNodes()
+			const matched = fallbackList.find((n) => n.slug === slug) || fallbackList[0]
 			setNode({
-				nombre_espacio: "Espacio Tierra y Calma",
-				slug: slug || "tierra-y-calma",
+				nombre_espacio: matched?.nombre_espacio || "Red Colaborativa",
+				slug: matched?.slug || slug || "red-colaborativa",
 				user: {
-					nombre: "Valentina Solar",
-					email: "valentina@tierra.cl",
-					banco_nombre: "Banco de Chile",
-					banco_tipo: "Cuenta Corriente",
-					banco_nro: "23910381029",
-					banco_rut: "18.231.542-K"
+					nombre: matched?.user.nombre || "Integrante de la Red",
+					email: matched?.user.email || "Por confirmar",
+					banco_nombre: "Por confirmar",
+					banco_tipo: "Por confirmar",
+					banco_nro: "Por confirmar",
+					banco_rut: "Por confirmar"
 				}
 			})
 		} finally {

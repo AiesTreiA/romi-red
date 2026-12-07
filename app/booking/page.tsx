@@ -13,6 +13,7 @@ import { Calendar, MapPin, CreditCard, ArrowLeft, CheckCircle } from "lucide-rea
 import Link from "next/link"
 import { LoginButton } from "@/components/auth/login-button"
 import { RaizIcon } from "@/components/ui/raiz-icon"
+import { getPublicProfessionals } from "@/lib/red-members"
 
 export default function BookingPage() {
   const [step, setStep] = useState(1)
@@ -317,16 +318,26 @@ export default function BookingPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {/* Professional Info */}
-                  <div className="flex items-center gap-3">
-                    <Avatar className="w-12 h-12">
-                      <AvatarImage src="/placeholder.svg?height=48&width=48" />
-                      <AvatarFallback>MG</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <h4 className="font-medium">Dra. María González</h4>
-                      <p className="text-sm text-gray-600">Terapia Psicológica</p>
-                    </div>
-                  </div>
+                  {(() => {
+                    const featured = getPublicProfessionals()[0]
+                    const initials = (featured?.name || "RC")
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")
+                      .slice(0, 2)
+                    return (
+                      <div className="flex items-center gap-3">
+                        <Avatar className="w-12 h-12">
+                          <AvatarImage src={featured?.image || "/placeholder.svg?height=48&width=48"} />
+                          <AvatarFallback>{initials}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <h4 className="font-medium">{featured?.name || "Facilitador/a de la Red"}</h4>
+                          <p className="text-sm text-gray-600">{featured?.specialty || "Red Colaborativa"}</p>
+                        </div>
+                      </div>
+                    )
+                  })()}
 
                   <div className="space-y-2 text-sm">
                     {selectedDate && selectedTime && (

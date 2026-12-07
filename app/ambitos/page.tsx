@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Compass, Sparkles, Store, ChevronRight, PlusCircle, CheckCircle2, ShieldAlert } from "lucide-react"
 import Scene3D from "@/components/scene-3d"
 import ProcessVisualization3D from "@/components/process-visualization-3d"
+import { getAmbitosFallbackNodes } from "@/lib/red-members"
 
 interface CollaboratorNode {
 	id: number
@@ -34,27 +35,8 @@ export default function AmbitosHub() {
 	const [submitting, setSubmitting] = useState(false)
 	const [successMsg, setSuccessMsg] = useState("")
 
-	// Mock nodes fallback si el backend no está corriendo localmente
-	const mockNodes: CollaboratorNode[] = [
-		{
-			id: 1,
-			nombre_espacio: "Espacio Tierra y Calma",
-			slug: "tierra-y-calma",
-			user: { nombre: "Valentina Solar", email: "valentina@tierra.cl" }
-		},
-		{
-			id: 2,
-			nombre_espacio: "Estudio Bambú Meditación",
-			slug: "estudio-bambu",
-			user: { nombre: "Tomás Riquelme", email: "tomas@bambu.cl" }
-		},
-		{
-			id: 3,
-			nombre_espacio: "Loto Azul Terapias",
-			slug: "loto-azul",
-			user: { nombre: "Andrea Paz", email: "andrea@lotoazul.cl" }
-		}
-	]
+	// Nodos de la red real como fallback si el backend no está corriendo localmente
+	const mockNodes: CollaboratorNode[] = getAmbitosFallbackNodes()
 
 	useEffect(() => {
 		fetchNodes()

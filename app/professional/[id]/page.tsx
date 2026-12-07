@@ -20,65 +20,11 @@ import Link from "next/link"
 import { LoginButton } from "@/components/auth/login-button"
 import { notFound } from "next/navigation"
 
-// Datos simulados (los mismos que en la búsqueda)
-const professionals = [
-  {
-    id: 1,
-    name: "Dra. María González",
-    specialty: "Terapia Psicológica",
-    location: "Centro, CDMX",
-    rating: 4.9,
-    reviews: 127,
-    price: "$800",
-    image: "/images/therapy-session.jpg",
-    tags: ["Ansiedad", "Depresión", "Terapia de Pareja"],
-    available: "Hoy disponible",
-    about: "Soy psicóloga clínica con más de 10 años de experiencia ayudando a personas a superar desafíos emocionales y mentales. Mi enfoque se basa en la terapia cognitivo-conductual y técnicas de mindfulness, adaptándome siempre a las necesidades específicas de cada paciente."
-  },
-  {
-    id: 2,
-    name: "Carlos Mendoza",
-    specialty: "Coach de Vida",
-    location: "Roma Norte, CDMX",
-    rating: 4.8,
-    reviews: 89,
-    price: "$600",
-    image: "/images/biodanza.jpg",
-    tags: ["Desarrollo Personal", "Liderazgo", "Metas"],
-    available: "Disponible mañana",
-    about: "Como Coach de Vida, mi misión es acompañarte en el descubrimiento de tu verdadero potencial. Trabajo con líderes y emprendedores para desbloquear barreras mentales y construir planes de acción efectivos y duraderos."
-  },
-  {
-    id: 3,
-    name: "Ana Sofía Ruiz",
-    specialty: "Profesora de Yoga",
-    location: "Condesa, CDMX",
-    rating: 5.0,
-    reviews: 203,
-    price: "$400",
-    image: "/images/yoga-beach.jpg",
-    tags: ["Hatha Yoga", "Meditación", "Principiantes"],
-    available: "Hoy disponible",
-    about: "Profesora certificada de Yoga con 5 años de experiencia. Mis clases están diseñadas para conectar cuerpo y mente, enfocándome en la respiración correcta y en lograr posturas saludables adaptadas al nivel de cada practicante."
-  },
-  {
-    id: 4,
-    name: "Roberto Silva",
-    specialty: "Facilitador de Biodanza",
-    location: "Coyoacán, CDMX",
-    rating: 4.7,
-    reviews: 56,
-    price: "$500",
-    image: "/images/acro-yoga.jpg",
-    tags: ["Expresión Corporal", "Grupos", "Autoestima"],
-    available: "Disponible esta semana",
-    about: "Facilitador de Biodanza de la escuela SRT. Creo firmemente que el movimiento libre y la música son medicinas naturales para el desarrollo personal, sanación de vínculos y expresión de las emociones profundas."
-  },
-]
+import { getPublicProfessionalById } from "@/lib/red-members"
 
 export default function ProfessionalProfile({ params }: { params: { id: string } }) {
   const profileId = parseInt(params.id)
-  const professional = professionals.find((p) => p.id === profileId)
+  const professional = getPublicProfessionalById(profileId)
 
   // Si no encuentra el ID (por ejemplo un ID que no existe), arroja un error 404
   if (!professional) {
@@ -128,10 +74,22 @@ export default function ProfessionalProfile({ params }: { params: { id: string }
                             <MapPin className="h-4 w-4" />
                             {professional.location}
                           </div>
-                          <div className="flex items-center gap-1">
-                            <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                            {professional.rating} ({professional.reviews} reseñas)
-                          </div>
+                          {professional.rating !== undefined && (
+                            <div className="flex items-center gap-1">
+                              <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                              {professional.rating} ({professional.reviews} reseñas)
+                            </div>
+                          )}
+                          {professional.instagram && (
+                            <a
+                              href={`https://www.instagram.com/${professional.instagram}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-green-700 hover:underline"
+                            >
+                              @{professional.instagram}
+                            </a>
+                          )}
                         </div>
                       </div>
 
@@ -149,10 +107,12 @@ export default function ProfessionalProfile({ params }: { params: { id: string }
                        ))}
                     </div>
 
-                    <div className="flex items-center gap-1 text-green-600 font-medium">
-                      <Clock className="h-4 w-4" />
-                      {professional.available}
-                    </div>
+                    {professional.available && (
+                      <div className="flex items-center gap-1 text-green-600 font-medium">
+                        <Clock className="h-4 w-4" />
+                        {professional.available}
+                      </div>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -170,7 +130,8 @@ export default function ProfessionalProfile({ params }: { params: { id: string }
               </CardContent>
             </Card>
 
-            {/* Credentials */}
+            {/* Credentials (texto genérico: solo en perfiles demo) */}
+            {professional.isDemo && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -190,6 +151,7 @@ export default function ProfessionalProfile({ params }: { params: { id: string }
                 </div>
               </CardContent>
             </Card>
+            )}
           </div>
 
           {/* Sidebar */}
@@ -198,10 +160,12 @@ export default function ProfessionalProfile({ params }: { params: { id: string }
             <Card className="sticky top-24">
               <CardHeader>
                 <CardTitle className="text-center">Reservar Sesión</CardTitle>
-                <div className="text-center">
-                  <span className="text-3xl font-bold text-gray-800">{professional.price}</span>
-                  <span className="text-gray-600"> / sesión</span>
-                </div>
+                {professional.price && (
+                  <div className="text-center">
+                    <span className="text-3xl font-bold text-gray-800">{professional.price}</span>
+                    <span className="text-gray-600"> / sesión</span>
+                  </div>
+                )}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-2 text-sm">

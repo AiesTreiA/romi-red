@@ -5,6 +5,7 @@ import { ShoppingBag, ListFilter, Trash2, ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import BookingCalendar from "@/components/booking-calendar"
 import CheckoutFlow from "@/components/checkout-flow"
+import { getAmbitosFallbackNodes } from "@/lib/red-members"
 
 interface NodeData {
 	id: number
@@ -92,20 +93,21 @@ export default function Storefront({ params }: { params: { slug: string } }) {
 			}
 		} catch (err: any) {
 			console.log("Backend inactivo o nodo inexistente. Levantando simulación local.")
-			// Fallback mock
+			const fallbackList = getAmbitosFallbackNodes()
+			const matched = fallbackList.find((n) => n.slug === slug) || fallbackList[0]
 			const mockNode: NodeData = {
-				id: 99,
-				nombre_espacio: "Espacio Tierra y Calma",
-				slug: slug,
+				id: matched?.id || 101,
+				nombre_espacio: matched?.nombre_espacio || "Red Colaborativa",
+				slug: matched?.slug || slug,
 				config_estetica: "",
 				user: {
-					id: 10,
-					nombre: "Valentina Solar",
-					email: "valentina@tierra.cl",
-					banco_nombre: "Banco de Chile",
-					banco_tipo: "Cuenta Corriente",
-					banco_nro: "23910381029",
-					banco_rut: "18.231.542-K"
+					id: matched?.user.id || 101,
+					nombre: matched?.user.nombre || "Integrante de la Red",
+					email: matched?.user.email || "Por confirmar",
+					banco_nombre: "Por confirmar",
+					banco_tipo: "Por confirmar",
+					banco_nro: "Por confirmar",
+					banco_rut: "Por confirmar"
 				}
 			}
 			setNode(mockNode)

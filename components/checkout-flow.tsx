@@ -278,7 +278,7 @@ export default function CheckoutFlow({ cart, node, getCartTotal, onClose, onComp
 
 								{/* Autofill */}
 								<button
-									onClick={() => { setNombre("Valentina Solar"); setEmail("test@ambitos.cl") }}
+									onClick={() => { setNombre("Usuario de Prueba"); setEmail("test@redcolaborativa.local") }}
 									className="w-full text-[10px] py-1.5 px-3 border border-dashed border-[#6B5E4C] text-[#6B5E4C] rounded-lg hover:bg-[#FAF6F0] transition-all flex items-center justify-center gap-1.5"
 								>
 									⚡ Rellenar con datos de prueba

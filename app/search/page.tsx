@@ -9,56 +9,10 @@ import Link from "next/link"
 import { LoginButton } from "@/components/auth/login-button"
 import { RaizIcon } from "@/components/ui/raiz-icon"
 
-const professionals = [
-  {
-    id: 1,
-    name: "Dra. María González",
-    specialty: "Terapia Psicológica",
-    location: "Centro, CDMX",
-    rating: 4.9,
-    reviews: 127,
-    price: "$800",
-    image: "/images/therapy-session.jpg",
-    tags: ["Ansiedad", "Depresión", "Terapia de Pareja"],
-    available: "Hoy disponible",
-  },
-  {
-    id: 2,
-    name: "Carlos Mendoza",
-    specialty: "Coach de Vida",
-    location: "Roma Norte, CDMX",
-    rating: 4.8,
-    reviews: 89,
-    price: "$600",
-    image: "/images/biodanza.jpg",
-    tags: ["Desarrollo Personal", "Liderazgo", "Metas"],
-    available: "Disponible mañana",
-  },
-  {
-    id: 3,
-    name: "Ana Sofía Ruiz",
-    specialty: "Profesora de Yoga",
-    location: "Condesa, CDMX",
-    rating: 5.0,
-    reviews: 203,
-    price: "$400",
-    image: "/images/yoga-beach.jpg",
-    tags: ["Hatha Yoga", "Meditación", "Principiantes"],
-    available: "Hoy disponible",
-  },
-  {
-    id: 4,
-    name: "Roberto Silva",
-    specialty: "Facilitador de Biodanza",
-    location: "Coyoacán, CDMX",
-    rating: 4.7,
-    reviews: 56,
-    price: "$500",
-    image: "/images/acro-yoga.jpg",
-    tags: ["Expresión Corporal", "Grupos", "Autoestima"],
-    available: "Disponible esta semana",
-  },
-]
+import { getPublicProfessionals } from "@/lib/red-members"
+
+// Fuente única: miembros reales con consentimiento o, si aún no hay, perfiles de ejemplo.
+const professionals = getPublicProfessionals()
 
 export default function SearchPage() {
   return (
@@ -188,21 +142,41 @@ export default function SearchPage() {
                             <MapPin className="h-4 w-4" />
                             {professional.location}
                           </div>
-                          <div className="flex items-center gap-1">
-                            <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                            {professional.rating} ({professional.reviews} reseñas)
-                          </div>
+                          {professional.rating !== undefined && (
+                            <div className="flex items-center gap-1">
+                              <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                              {professional.rating} ({professional.reviews} reseñas)
+                            </div>
+                          )}
+                          {professional.instagram && (
+                            <a
+                              href={`https://www.instagram.com/${professional.instagram}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-green-700 hover:underline"
+                            >
+                              @{professional.instagram}
+                            </a>
+                          )}
                         </div>
                       </div>
 
-                      <div className="text-right">
-                        <div className="text-2xl font-bold text-gray-800 mb-1">{professional.price}</div>
-                        <div className="text-sm text-gray-600">por sesión</div>
-                        <div className="flex items-center gap-1 text-sm text-green-600 mt-2">
-                          <Clock className="h-4 w-4" />
-                          {professional.available}
+                      {(professional.price || professional.available) && (
+                        <div className="text-right">
+                          {professional.price && (
+                            <>
+                              <div className="text-2xl font-bold text-gray-800 mb-1">{professional.price}</div>
+                              <div className="text-sm text-gray-600">por sesión</div>
+                            </>
+                          )}
+                          {professional.available && (
+                            <div className="flex items-center gap-1 text-sm text-green-600 mt-2">
+                              <Clock className="h-4 w-4" />
+                              {professional.available}
+                            </div>
+                          )}
                         </div>
-                      </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-2 mb-4">
