@@ -251,7 +251,7 @@ export async function POST(req: Request) {
       {
         reply:
           "Estoy aquí contigo. Hubo una pequeña pausa en la conexión, pero puedes explorar los nodos iluminados o abrir el Espacio S.O.S. cuando lo necesites.",
-        highlightedNodeIds: ["romi", "camila"],
+        highlightedNodeIds: ["romi", "javier"],
         suggestedVideoIds: ["respiracion-478"],
         isUrgent: false,
         hawkingEmotions: [],
