@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#030712" />
+    </radialGradient>
+    <linearGradient id="ursaRainbow" x1="8" y1="54" x2="56" y2="10" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="35%" stop-color="#34d399" />
+      <stop offset="70%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#c084fc" />
+    </linearGradient>
+  </defs>
+
+  <!-- Midnight cosmic circle -->
+  <circle cx="32" cy="32" r="30" fill="url(#bgGlow)" stroke="url(#ursaRainbow)" stroke-width="2.5" />
+
+  <!-- Protective URSA embrace arc -->
+  <path
+    d="M14 43C10 33 14 20 24 14.5C34 9 46 12.5 51.5 22"
+    stroke="url(#ursaRainbow)"
+    stroke-width="2.6"
+    stroke-linecap="round"
+    opacity="0.9"
+  />
+  <path
+    d="M50 38C47.5 47 39 53 29 52.5C23 52.2 18 49 15.2 44.8"
+    stroke="url(#ursaRainbow)"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-dasharray="3.5 4"
+    opacity="0.6"
+  />
+
+  <!-- Ursa Major constellation lines -->
+  <path
+    d="M15 31L23 26.5L31.5 30L39 27L48 30L46.5 39L36.5 37.5L39 27"
+    stroke="#e2e8f0"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.85"
+  />
+
+  <!-- Rainbow constellation stars -->
+  <circle cx="15" cy="31" r="2.7" fill="#fbbf24" />
+  <circle cx="23" cy="26.5" r="2.5" fill="#34d399" />
+  <circle cx="31.5" cy="30" r="2.7" fill="#38bdf8" />
+  <circle cx="39" cy="27" r="3" fill="#ffffff" />
+  <circle cx="48" cy="30" r="2.7" fill="#a78bfa" />
+  <circle cx="46.5" cy="39" r="2.5" fill="#f472b6" />
+  <circle cx="36.5" cy="37.5" r="2.5" fill="#7dd3fc" />
+</svg>

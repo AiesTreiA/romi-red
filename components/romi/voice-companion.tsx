@@ -3,6 +3,9 @@
 import { useState, useRef, useEffect } from "react"
 import { REGULATION_VIDEOS, RegulationVideo } from "@/lib/romi-data"
 import { Mic, MicOff, Volume2, VolumeX, Send, Sparkles, Play, HeartHandshake, Loader2 } from "lucide-react"
+import { UrsaEmblem } from "@/components/romi/ursa-emblem"
+
+import type { HawkingEmotionSummary } from "@/app/api/ai/chat/route"
 
 interface ChatMessage {
   id: string
@@ -10,6 +13,7 @@ interface ChatMessage {
   content: string
   videoIds?: string[]
   isUrgent?: boolean
+  hawkingEmotions?: HawkingEmotionSummary[]
 }
 
 interface VoiceCompanionProps {
@@ -21,9 +25,9 @@ interface VoiceCompanionProps {
 
 const STARTER_PROMPTS = [
   "Siento mucha ansiedad y el pecho apretado hoy",
-  "Me cuesta dormir, mi mente no para de pensar",
-  "Estoy pasando por un momento triste y necesito orientación",
-  "Quiero conocer a alguien para empezar un proceso de calma",
+  "Estoy atravesando un momento oscuro o confuso y necesito espacio",
+  "No sé bien qué busco, pero quiero explorar frecuencias de la red",
+  "Quiero empezar un proceso creativo o de calma",
 ]
 
 export function VoiceCompanion({
@@ -37,7 +41,7 @@ export function VoiceCompanion({
       id: "welcome",
       role: "assistant",
       content:
-        "Hola, soy la voz guía de esta red. Cuéntame en pocas palabras cómo te sientes o qué estás buscando, y encenderé en la copa los nodos y personas que mejor resuenen contigo.",
+        "Hola, estás en MATRIA · Red URSA. Aquí hay lugar para tu luz y tu sombra, sin juicios ni jerarquías. Cuéntame cómo llegas hoy o qué estás buscando, y encenderé en la constelación las frecuencias y personas que mejor resuenen contigo.",
     },
   ])
   const [input, setInput] = useState("")
@@ -47,6 +51,7 @@ export function VoiceCompanion({
   const [isListening, setIsListening] = useState(false)
   const [providerLabel, setProviderLabel] = useState<string>("Listo para conectar")
   const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null)
+  const [activeEmotions, setActiveEmotions] = useState<HawkingEmotionSummary[]>([])
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -161,12 +166,20 @@ export function VoiceCompanion({
         onHighlightNodes(data.highlightedNodeIds)
       }
 
+      const hawkingEmotions: HawkingEmotionSummary[] = Array.isArray(data.hawkingEmotions)
+        ? data.hawkingEmotions
+        : []
+      if (hawkingEmotions.length > 0) {
+        setActiveEmotions(hawkingEmotions)
+      }
+
       const assistantMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
         role: "assistant",
         content: data.reply || "Estoy aquí contigo. Explora los nodos que acabo de iluminar.",
         videoIds: Array.isArray(data.suggestedVideoIds) ? data.suggestedVideoIds : [],
         isUrgent: Boolean(data.isUrgent),
+        hawkingEmotions,
       }
 
       setMessages((prev) => [...prev, assistantMsg])
@@ -230,10 +243,10 @@ export function VoiceCompanion({
                 : "bg-sky-500/15 border-sky-400/30"
             }`}
           >
-            <Sparkles className="w-5 h-5 text-sky-300" />
+            <UrsaEmblem className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-white">Voz Guía de la Red</h2>
+            <h2 className="text-sm font-semibold text-white">Voz Guía · URSA</h2>
             <p className="text-[11px] text-sky-300/80">
               {isSpeaking ? "Hablando contigo..." : providerLabel}
             </p>
@@ -257,6 +270,31 @@ export function VoiceCompanion({
         </button>
       </div>
 
+      {/* Mapa cromático de Hawking en vivo */}
+      {activeEmotions.length > 0 && (
+        <div className="px-4 py-2 border-b border-sky-400/10 bg-slate-950/70 flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="text-slate-400">Frecuencia (Hawking):</span>
+          {activeEmotions.map((em) => (
+            <span
+              key={em.id}
+              title={`Visión de vida: ${em.lifeView} · Proceso: ${em.process}`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-medium text-white"
+              style={{
+                backgroundColor: `${em.colorHex}33`,
+                borderColor: em.colorHex,
+              }}
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: em.colorHex }}
+              />
+              <span>{em.level}</span>
+              <span className="opacity-75">({em.logarithmLabel}) · {em.emotion}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
         {messages.map((msg) => {
@@ -278,6 +316,28 @@ export function VoiceCompanion({
               >
                 {msg.content}
               </div>
+
+              {msg.hawkingEmotions && msg.hawkingEmotions.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {msg.hawkingEmotions.map((em) => (
+                    <span
+                      key={em.id}
+                      title={`Visión: ${em.lifeView} · Proceso: ${em.process}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border text-slate-100"
+                      style={{
+                        backgroundColor: `${em.colorHex}26`,
+                        borderColor: `${em.colorHex}99`,
+                      }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: em.colorHex }}
+                      />
+                      {em.level} ({em.logarithmLabel}) · {em.emotion}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {/* Urgent SOS callout */}
               {msg.isUrgent && (

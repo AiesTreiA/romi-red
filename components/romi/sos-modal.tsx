@@ -68,9 +68,9 @@ export function SosModal({
               <HeartHandshake className="w-5 h-5 text-emerald-300" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Espacio S.O.S. · Contención Inmediata</h2>
+              <h2 className="text-lg font-semibold text-white">Espacio S.O.S. · Abrazo y Contención URSA</h2>
               <p className="text-xs text-emerald-200/80">
-                No estás solo/a. Elige conversar unos minutos con alguien disponible, quedarte con la voz IA o hacer una pausa guiada.
+                Sin preguntar primero de dónde vienes ni exigirte perfección. Elige conversar unos minutos con alguien disponible, quedarte con la voz guía o hacer una pausa guiada.
               </p>
             </div>
           </div>
@@ -125,11 +125,13 @@ export function SosModal({
 
           {/* 1. Available Humans Right Now */}
           <section>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-emerald-300">
                 Personas disponibles ahora ({availableCompanions.length})
               </h3>
-              <span className="text-xs text-slate-400">Escucha breve · 5 a 15 minutos</span>
+              <span className="text-xs text-slate-400">
+                Escucha breve · 5 a 15 min · Espacio seguro con límites claros
+              </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {availableCompanions.map((person) => (

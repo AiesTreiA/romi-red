@@ -6,6 +6,7 @@ import { NEURAL_NODES, NeuralNode } from "@/lib/romi-data"
 import { NeuralCanopy } from "@/components/romi/neural-canopy"
 import { VoiceCompanion } from "@/components/romi/voice-companion"
 import { SosModal } from "@/components/romi/sos-modal"
+import { UrsaEmblem } from "@/components/romi/ursa-emblem"
 import {
   Sparkles,
   HeartHandshake,
@@ -58,26 +59,32 @@ export default function RomiNeuralNetworkPage() {
       <header className="sticky top-0 z-30 border-b border-sky-400/15 bg-[#030712]/85 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.25)]">
-              <Sparkles className="w-4 h-4 text-sky-300" />
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-sky-500/20 via-violet-500/15 to-amber-500/20 border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.22)]">
+              <UrsaEmblem className="w-6 h-6" />
             </div>
             <div>
               <span className="font-semibold tracking-tight text-white text-sm sm:text-base">
-                {process.env.NEXT_PUBLIC_APP_NAME || "Red Neuronal · Romi"}
+                {process.env.NEXT_PUBLIC_APP_NAME || "MATRIA"}
               </span>
               <p className="text-[11px] text-sky-300/75 hidden sm:block">
-                Conexiones vivas · Voz guía · Contención humana
+                Red URSA · Territorio vivo · Diversidad de frecuencias
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
             <a
+              href="#manifiesto-matria"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-white/5 transition"
+            >
+              Qué es MATRIA
+            </a>
+            <a
               href="#explorar-nodos"
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-white/5 transition"
             >
               <Compass className="w-3.5 h-3.5 text-sky-400" />
-              Explorar nodos
+              Explorar red
             </a>
             <Link
               href="/map"
@@ -102,21 +109,37 @@ export default function RomiNeuralNetworkPage() {
 
       {/* Main Hero: Neural Tree Canopy + Voice Companion */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
-        <div className="max-w-3xl space-y-2">
-          <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
-            Una copa neuronal que se ilumina contigo
-          </h1>
-          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            Conversa con la voz guía para descubrir qué nodos de la red resuenan con lo que necesitas hoy,
-            explora cada persona de forma autónoma o entra al{" "}
-            <button
-              onClick={() => handleOpenSos("")}
-              className="text-emerald-300 underline decoration-emerald-400/40 underline-offset-4 hover:text-emerald-200"
-            >
-              Espacio S.O.S.
-            </button>{" "}
-            si necesitas contención inmediata.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5 max-w-4xl">
+          <div className="relative shrink-0 self-start sm:self-center">
+            <div className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-amber-400/25 via-emerald-400/20 to-violet-500/25 blur-md pointer-events-none" />
+            <img
+              src="/images/ursa-mayor.png"
+              alt="URSA Mayor · Guardiana multicolor de MATRIA"
+              className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full object-contain drop-shadow-[0_0_18px_rgba(167,139,250,0.3)]"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-slate-300">
+              <span className="w-2 h-2 rounded-full bg-gradient-to-r from-amber-300 via-emerald-300 to-sky-400" />
+              <span>MATRIA · Red URSA · Coexistir siendo diferentes</span>
+            </div>
+            <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
+              Un territorio donde tu luz y tu sombra tienen lugar
+            </h1>
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+              Conversa con la voz guía para descubrir qué frecuencia de la red resuena con lo que
+              necesitas hoy, explora cada nodo de forma autónoma o entra al{" "}
+              <button
+                onClick={() => handleOpenSos("")}
+                className="text-emerald-300 underline decoration-emerald-400/40 underline-offset-4 hover:text-emerald-200"
+              >
+                Espacio S.O.S.
+              </button>{" "}
+              si necesitas contención inmediata — sin preguntar primero de dónde vienes ni exigirte
+              perfección.
+            </p>
+          </div>
         </div>
 
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -218,7 +241,7 @@ export default function RomiNeuralNetworkPage() {
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-sky-400" />
               <h2 className="text-lg font-semibold text-white">
-                Explorar cada nodo de forma autónoma
+                Explorar las frecuencias de la red
               </h2>
             </div>
 
@@ -280,6 +303,104 @@ export default function RomiNeuralNetworkPage() {
                 </button>
               )
             })}
+          </div>
+        </section>
+
+        {/* Manifiesto MATRIA · URSA · Arcoíris */}
+        <section
+          id="manifiesto-matria"
+          className="pt-4 pb-6 space-y-6 border-t border-white/10"
+        >
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs uppercase tracking-[0.2em] text-sky-300/80">
+              Qué es MATRIA
+            </p>
+            <h2 className="text-xl sm:text-2xl font-semibold text-white">
+              La unidad no nace de ser iguales. Nace de poder coexistir siendo diferentes.
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Un territorio simbólico que no impone una corriente espiritual ni establece jerarquías
+              de conciencia. Puede contener lo terapéutico, lo somático, lo ancestral, lo creativo y
+              lo cósmico sin quedar atrapado en ninguna etiqueta.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-5 rounded-3xl border border-sky-400/20 bg-slate-900/50 space-y-2.5">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-sky-200">
+                <span className="w-2 h-2 rounded-full bg-sky-400" />
+                MATRIA · Territorio abierto
+              </div>
+              <h3 className="text-base font-semibold text-white">
+                Luz, sombra y límites claros
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Hay lugar para quienes saben y para quienes todavía están buscando. Incluir la
+                sombra no significa romantizar el daño ni renunciar a los límites: significa que
+                nadie necesita presentarse como perfecto para ser recibido con dignidad.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-3xl border border-emerald-400/20 bg-slate-900/50 space-y-2.5">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                URSA · Tierra y Cielo
+              </div>
+              <h3 className="text-base font-semibold text-white">
+                Protección sin posesión
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Del latín <em>ursa</em> (osa) y de las constelaciones Osa Mayor y Osa Menor.
+                Representa la fuerza que nace del amor, la sabiduría instintiva y la guardiana de
+                un espacio seguro que abraza sin preguntar primero de dónde vienes, permitiendo
+                crecer.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-3xl border border-violet-400/20 bg-slate-900/50 space-y-2.5">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-violet-200">
+                <span className="w-2 h-2 rounded-full bg-gradient-to-r from-amber-300 via-emerald-300 to-violet-400" />
+                ARCOÍRIS · Espectro vivo
+              </div>
+              <h3 className="text-base font-semibold text-white">
+                Diversidad de frecuencias
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Cada color conserva su identidad y no necesita convertirse en otro para formar parte
+                del espectro. Distintas tradiciones, formas de sanar, crear y acompañar coexisten
+                en una misma red viva.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2">
+            <div className="md:col-span-5 relative overflow-hidden rounded-3xl border border-white/10 bg-slate-950/60 group">
+              <img
+                src="/images/ursa-emblem.jpg"
+                alt="Emblema URSA: osa protectora y constelación en espectro arcoíris"
+                className="w-full h-56 sm:h-64 object-cover opacity-90 group-hover:scale-[1.02] transition-transform duration-500"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-[#030712] via-[#030712]/80 to-transparent">
+                <p className="text-xs font-medium text-white">URSA · Emblema arquetípico</p>
+                <p className="text-[11px] text-slate-300">
+                  Silueta protectora y constelación unidas en un abrazo Tierra–Cielo.
+                </p>
+              </div>
+            </div>
+
+            <div className="md:col-span-7 relative overflow-hidden rounded-3xl border border-white/10 bg-slate-950/60 group">
+              <img
+                src="/images/matria-spectrum.jpg"
+                alt="Territorio MATRIA: raíces en la tierra elevándose hacia constelaciones arcoíris"
+                className="w-full h-56 sm:h-64 object-cover opacity-90 group-hover:scale-[1.02] transition-transform duration-500"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-[#030712] via-[#030712]/80 to-transparent">
+                <p className="text-xs font-medium text-white">MATRIA · Territorio y Espectro</p>
+                <p className="text-[11px] text-slate-300">
+                  Raíces terrenales y constelaciones vivas conectadas por frecuencias diversas.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
       </main>

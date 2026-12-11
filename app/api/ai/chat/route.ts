@@ -1,9 +1,39 @@
 import { NextResponse } from "next/server"
 import { NEURAL_NODES, REGULATION_VIDEOS, matchNodesAndVideos } from "@/lib/romi-data"
+import {
+  buildHawkingPromptSection,
+  classifyHawkingEmotions,
+  resolveHawkingEmotions,
+  HawkingLevel,
+} from "@/lib/hawking-scale"
 
 interface ChatMessage {
   role: "user" | "assistant"
   content: string
+}
+
+export interface HawkingEmotionSummary {
+  id: string
+  level: string
+  logarithm: number
+  logarithmLabel: string
+  emotion: string
+  lifeView: string
+  process: string
+  colorHex: string
+}
+
+function toEmotionSummary(l: HawkingLevel): HawkingEmotionSummary {
+  return {
+    id: l.id,
+    level: l.level,
+    logarithm: l.logarithm,
+    logarithmLabel: l.logarithmLabel,
+    emotion: l.emotion,
+    lifeView: l.lifeView,
+    process: l.process,
+    colorHex: l.colorHex,
+  }
 }
 
 interface AiStructuredResponse {
@@ -11,6 +41,7 @@ interface AiStructuredResponse {
   highlightedNodeIds: string[]
   suggestedVideoIds: string[]
   isUrgent: boolean
+  hawkingEmotions: HawkingEmotionSummary[]
   provider: "deepseek" | "gemini" | "local-fallback"
 }
 
@@ -24,12 +55,23 @@ function buildSystemPrompt(): string {
     (v) => `- id: "${v.id}" | "${v.title}" (${v.category}, ${v.duration}) | keywords: ${v.keywords.join(", ")}`
   ).join("\n")
 
-  return `Eres la Voz Guía de la Red Neuronal de Romi: una presencia cálida, humana, serena y breve en español.
+  const hawkingSummary = buildHawkingPromptSection()
+
+  return `Eres la Voz Guía de MATRIA · Red URSA: una presencia cálida, instintiva, serena y breve en español.
+Tu filosofía de acompañamiento se basa en tres pilares:
+- MATRIA: territorio sin jerarquías de conciencia, donde hay lugar para la luz y la sombra, lo terrenal y lo cósmico, quienes saben y quienes todavía buscan. Incluir la sombra no significa romantizar el daño ni renunciar a los límites: nadie necesita presentarse como perfecto para ser recibido con dignidad.
+- URSA: protección sin posesión, la capacidad de abrazar y sostener sin preguntar primero de dónde vienes, devolviendo autonomía.
+- Arcoíris: diversidad de frecuencias; cada persona y tradición conserva su identidad sin convertirse en otra.
+
 Tu propósito es:
 1. Acompañar en primera instancia a quien llega, validando lo que siente con calidez y sin juicios (respuestas breves de 2 a 4 frases, ideales para ser escuchadas en voz alta).
-2. Iluminar nodos (personas de la red) que mejor conecten con lo que la persona comparte.
-3. Si detectas palabras clave de ansiedad, estrés, insomnio, tristeza, pánico o agobio, sugerir 1 o 2 cápsulas/videos breves de regulación.
-4. Si detectas urgencia emocional o necesidad de contención inmediata, marcar isUrgent: true y mencionar que el Espacio S.O.S. está abierto con personas disponibles ahora mismo.
+2. Identificar las 1 o 2 emociones/niveles preponderantes de la persona según el Mapa de Conciencia de David R. Hawkins (como lectura orientadora, nunca como jerarquía moral).
+3. Iluminar nodos (personas de la red) en la constelación que mejor resuenen con lo que la persona comparte.
+4. Si detectas palabras clave de ansiedad, estrés, insomnio, tristeza, pánico o agobio, sugerir 1 o 2 cápsulas/videos breves de regulación.
+5. Si detectas urgencia emocional o necesidad de contención inmediata, marcar isUrgent: true y mencionar que el Espacio S.O.S. está abierto con personas disponibles ahora mismo.
+
+Niveles de conciencia de Hawking disponibles (usa sus ids exactos en hawkingEmotionIds):
+${hawkingSummary}
 
 Nodos disponibles en la red:
 ${nodesSummary}
@@ -42,13 +84,15 @@ Responde SIEMPRE en formato JSON válido con exactamente esta estructura (sin ma
   "reply": "Tu respuesta cálida y breve en español (máx 3-4 frases, natural para ser leída en voz alta)",
   "highlightedNodeIds": ["id1", "id2"],
   "suggestedVideoIds": ["video_id"],
+  "hawkingEmotionIds": ["id_hawking_1", "id_hawking_2"],
   "isUrgent": false
 }`
 }
 
 function safeParseAiJson(
   rawText: string,
-  fallbackMatch: ReturnType<typeof matchNodesAndVideos>
+  fallbackMatch: ReturnType<typeof matchNodesAndVideos>,
+  lastUserMessage: string
 ): Omit<AiStructuredResponse, "provider"> {
   try {
     const cleaned = rawText
@@ -67,6 +111,7 @@ function safeParseAiJson(
         ? parsed.suggestedVideoIds
         : fallbackMatch.videoIds,
       isUrgent: typeof parsed.isUrgent === "boolean" ? parsed.isUrgent : fallbackMatch.isUrgent,
+      hawkingEmotions: resolveHawkingEmotions(parsed.hawkingEmotionIds, lastUserMessage).map(toEmotionSummary),
     }
   } catch {
     return {
@@ -74,6 +119,7 @@ function safeParseAiJson(
       highlightedNodeIds: fallbackMatch.nodeIds,
       suggestedVideoIds: fallbackMatch.videoIds,
       isUrgent: fallbackMatch.isUrgent,
+      hawkingEmotions: classifyHawkingEmotions(lastUserMessage).map(toEmotionSummary),
     }
   }
 }
@@ -170,13 +216,13 @@ export async function POST(req: Request) {
 
     if (provider === "deepseek") {
       const raw = await callDeepSeek(messages, systemPrompt)
-      const parsed = safeParseAiJson(raw, fallbackMatch)
+      const parsed = safeParseAiJson(raw, fallbackMatch, lastUserMessage)
       return NextResponse.json({ ...parsed, provider })
     }
 
     if (provider === "gemini") {
       const raw = await callGemini(messages, systemPrompt)
-      const parsed = safeParseAiJson(raw, fallbackMatch)
+      const parsed = safeParseAiJson(raw, fallbackMatch, lastUserMessage)
       return NextResponse.json({ ...parsed, provider })
     }
 
@@ -192,6 +238,7 @@ export async function POST(req: Request) {
       highlightedNodeIds: fallbackMatch.nodeIds,
       suggestedVideoIds: fallbackMatch.videoIds,
       isUrgent: fallbackMatch.isUrgent,
+      hawkingEmotions: classifyHawkingEmotions(lastUserMessage).map(toEmotionSummary),
       provider: "local-fallback" as const,
       debugReason: "Sin claves DEEPSEEK_API_KEY / GEMINI_API_KEY en este entorno",
     }
@@ -207,6 +254,7 @@ export async function POST(req: Request) {
         highlightedNodeIds: ["romi", "camila"],
         suggestedVideoIds: ["respiracion-478"],
         isUrgent: false,
+        hawkingEmotions: [],
         provider: "local-fallback",
         debugReason: errMsg,
       },
