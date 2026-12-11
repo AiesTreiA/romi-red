@@ -160,6 +160,10 @@ export default function RomiNeuralNetworkPage() {
                 const first = NEURAL_NODES.find((n) => n.id === ids[0])
                 if (first) setSelectedNode(first)
               }}
+              onSelectNodeId={(id) => {
+                const found = NEURAL_NODES.find((n) => n.id === id)
+                if (found) handleSelectNode(found)
+              }}
               onOpenSos={handleOpenSos}
               externalPrompt={externalPrompt}
               onExternalPromptHandled={() => setExternalPrompt(null)}

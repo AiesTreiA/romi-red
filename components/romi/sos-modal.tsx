@@ -1,8 +1,9 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useRef, useEffect } from "react"
 import { NEURAL_NODES, REGULATION_VIDEOS, NeuralNode, RegulationVideo } from "@/lib/romi-data"
-import { HeartHandshake, X, Play, Sparkles, MessageCircle, Wind, CheckCircle2 } from "lucide-react"
+import { VOICE_OPTIONS, DEFAULT_VOICE_ID } from "@/lib/voices"
+import { HeartHandshake, X, Play, Square, Loader2, AudioLines, Sparkles, MessageCircle, Wind, CheckCircle2 } from "lucide-react"
 
 interface SosModalProps {
   open: boolean
@@ -31,6 +32,80 @@ export function SosModal({
   const [keyword, setKeyword] = useState(initialKeyword)
   const [activeVideo, setActiveVideo] = useState<RegulationVideo | null>(null)
   const [breathPhase, setBreathPhase] = useState<"inhala" | "sostén" | "exhala" | null>(null)
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>(DEFAULT_VOICE_ID)
+  const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null)
+  const [playingVideoId, setPlayingVideoId] = useState<string | null>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem("romi_selected_voice")
+      if (saved && VOICE_OPTIONS.some((v) => v.id === saved)) {
+        setSelectedVoiceId(saved)
+      }
+    }
+  }, [open])
+
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current = null
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel()
+    }
+    setLoadingVideoId(null)
+    setPlayingVideoId(null)
+  }
+
+  useEffect(() => {
+    if (!open) stopAudio()
+  }, [open])
+
+  const speakCapsule = async (video: RegulationVideo) => {
+    stopAudio()
+    setLoadingVideoId(video.id)
+    const text = `${video.title}. ${video.steps.map((s, i) => `Paso ${i + 1}: ${s}`).join(" ")}`
+
+    try {
+      const res = await fetch("/api/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, voiceId: selectedVoiceId }),
+      })
+      if (res.ok && res.headers.get("content-type")?.includes("audio")) {
+        const blob = await res.blob()
+        const url = URL.createObjectURL(blob)
+        const audio = new Audio(url)
+        audioRef.current = audio
+        setLoadingVideoId(null)
+        setPlayingVideoId(video.id)
+        audio.onended = () => {
+          setPlayingVideoId(null)
+          URL.revokeObjectURL(url)
+        }
+        audio.onerror = () => {
+          setPlayingVideoId(null)
+          URL.revokeObjectURL(url)
+        }
+        await audio.play()
+        return
+      }
+    } catch {
+      // Fallback to Web Speech API
+    }
+
+    setLoadingVideoId(null)
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      setPlayingVideoId(video.id)
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = "es-ES"
+      utterance.rate = 0.96
+      utterance.onend = () => setPlayingVideoId(null)
+      utterance.onerror = () => setPlayingVideoId(null)
+      window.speechSynthesis.speak(utterance)
+    }
+  }
 
   const availableCompanions = useMemo(
     () => NEURAL_NODES.filter((n) => n.availableForSos),
@@ -173,13 +248,35 @@ export function SosModal({
               <h3 className="text-sm font-semibold uppercase tracking-wider text-sky-300">
                 Mini videos y técnicas de regulación por palabra clave
               </h3>
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="Ej: ansiedad, insomnio, tristeza..."
-                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-sky-400/25 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
-              />
+              <div className="flex items-center gap-2 flex-wrap">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-sky-400/25 text-xs text-sky-100">
+                  <AudioLines className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <select
+                    value={selectedVoiceId}
+                    onChange={(e) => {
+                      setSelectedVoiceId(e.target.value)
+                      if (typeof window !== "undefined") {
+                        window.localStorage.setItem("romi_selected_voice", e.target.value)
+                      }
+                    }}
+                    aria-label="Seleccionar voz"
+                    className="bg-transparent text-xs text-sky-100 focus:outline-none cursor-pointer max-w-[150px]"
+                  >
+                    {VOICE_OPTIONS.map((voice) => (
+                      <option key={voice.id} value={voice.id} className="bg-slate-950 text-slate-100">
+                        {voice.shortName} · {voice.badge}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <input
+                  type="text"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="Ej: ansiedad, insomnio, tristeza..."
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 border border-sky-400/25 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -201,6 +298,8 @@ export function SosModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {matchingVideos.map((video) => {
                 const isOpen = activeVideo?.id === video.id
+                const isThisLoading = loadingVideoId === video.id
+                const isThisPlaying = playingVideoId === video.id
                 return (
                   <div
                     key={video.id}
@@ -215,11 +314,28 @@ export function SosModal({
                         <p className="text-xs text-slate-400 mt-1">{video.description}</p>
                       </div>
                       <button
-                        onClick={() => setActiveVideo(isOpen ? null : video)}
-                        className="p-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 shrink-0 transition"
-                        title="Abrir técnica guiada"
+                        onClick={() => {
+                          if (isThisPlaying || isThisLoading) {
+                            stopAudio()
+                          } else {
+                            setActiveVideo(video)
+                            speakCapsule(video)
+                          }
+                        }}
+                        className={`p-2.5 rounded-xl border shrink-0 transition ${
+                          isThisPlaying
+                            ? "bg-sky-400/30 border-sky-300 text-white"
+                            : "bg-sky-500/20 hover:bg-sky-500/30 border-sky-400/35 text-sky-200"
+                        }`}
+                        title={isThisPlaying ? "Detener guía" : "Escuchar técnica guiada"}
                       >
-                        <Play className="w-4 h-4" />
+                        {isThisLoading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : isThisPlaying ? (
+                          <Square className="w-4 h-4 fill-current" />
+                        ) : (
+                          <Play className="w-4 h-4" />
+                        )}
                       </button>
                     </div>
 

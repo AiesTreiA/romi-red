@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
-import { REGULATION_VIDEOS, RegulationVideo } from "@/lib/romi-data"
-import { Mic, MicOff, Volume2, VolumeX, Send, Sparkles, Play, HeartHandshake, Loader2 } from "lucide-react"
+import { NEURAL_NODES, REGULATION_VIDEOS, RegulationVideo } from "@/lib/romi-data"
+import { VOICE_OPTIONS, DEFAULT_VOICE_ID } from "@/lib/voices"
+import { Mic, MicOff, Volume2, VolumeX, Send, Play, Square, HeartHandshake, Loader2, AudioLines } from "lucide-react"
 import { UrsaEmblem } from "@/components/romi/ursa-emblem"
 
 import type { HawkingEmotionSummary } from "@/app/api/ai/chat/route"
@@ -11,6 +12,7 @@ interface ChatMessage {
   id: string
   role: "user" | "assistant"
   content: string
+  highlightedNodeIds?: string[]
   videoIds?: string[]
   isUrgent?: boolean
   hawkingEmotions?: HawkingEmotionSummary[]
@@ -18,6 +20,7 @@ interface ChatMessage {
 
 interface VoiceCompanionProps {
   onHighlightNodes: (nodeIds: string[]) => void
+  onSelectNodeId?: (nodeId: string) => void
   onOpenSos: (keyword?: string) => void
   externalPrompt?: string | null
   onExternalPromptHandled?: () => void
@@ -32,6 +35,7 @@ const STARTER_PROMPTS = [
 
 export function VoiceCompanion({
   onHighlightNodes,
+  onSelectNodeId,
   onOpenSos,
   externalPrompt,
   onExternalPromptHandled,
@@ -47,7 +51,10 @@ export function VoiceCompanion({
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [voiceEnabled, setVoiceEnabled] = useState(true)
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>(DEFAULT_VOICE_ID)
   const [isSpeaking, setIsSpeaking] = useState(false)
+  const [loadingCapsuleKey, setLoadingCapsuleKey] = useState<string | null>(null)
+  const [playingCapsuleKey, setPlayingCapsuleKey] = useState<string | null>(null)
   const [isListening, setIsListening] = useState(false)
   const [providerLabel, setProviderLabel] = useState<string>("Listo para conectar")
   const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null)
@@ -55,6 +62,22 @@ export function VoiceCompanion({
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem("romi_selected_voice")
+      if (saved && VOICE_OPTIONS.some((v) => v.id === saved)) {
+        setSelectedVoiceId(saved)
+      }
+    }
+  }, [])
+
+  const handleVoiceChange = (nextVoiceId: string) => {
+    setSelectedVoiceId(nextVoiceId)
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("romi_selected_voice", nextVoiceId)
+    }
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
@@ -77,18 +100,33 @@ export function VoiceCompanion({
       window.speechSynthesis.cancel()
     }
     setIsSpeaking(false)
+    setLoadingCapsuleKey(null)
+    setPlayingCapsuleKey(null)
   }
 
-  const speakText = async (text: string) => {
-    if (!voiceEnabled) return
+  const buildCapsuleNarration = (video: RegulationVideo) => {
+    const stepsText = video.steps.map((step, i) => `Paso ${i + 1}: ${step}`).join(" ")
+    return `${video.title}. ${stepsText}`
+  }
+
+  const speakText = async (
+    text: string,
+    options?: { force?: boolean; capsuleKey?: string; voiceOverride?: string }
+  ) => {
+    if (!voiceEnabled && !options?.force) return
     stopSpeaking()
     setIsSpeaking(true)
+    if (options?.capsuleKey) {
+      setLoadingCapsuleKey(options.capsuleKey)
+    }
+
+    const activeVoice = options?.voiceOverride || selectedVoiceId
 
     try {
       const res = await fetch("/api/voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, voiceId: activeVoice }),
       })
 
       if (res.ok && res.headers.get("content-type")?.includes("audio")) {
@@ -96,12 +134,18 @@ export function VoiceCompanion({
         const url = URL.createObjectURL(blob)
         const audio = new Audio(url)
         audioRef.current = audio
+        setLoadingCapsuleKey(null)
+        if (options?.capsuleKey) {
+          setPlayingCapsuleKey(options.capsuleKey)
+        }
         audio.onended = () => {
           setIsSpeaking(false)
+          setPlayingCapsuleKey(null)
           URL.revokeObjectURL(url)
         }
         audio.onerror = () => {
           setIsSpeaking(false)
+          setPlayingCapsuleKey(null)
           URL.revokeObjectURL(url)
         }
         await audio.play()
@@ -111,17 +155,29 @@ export function VoiceCompanion({
       // Fall through to browser Web Speech API
     }
 
+    setLoadingCapsuleKey(null)
+    if (options?.capsuleKey) {
+      setPlayingCapsuleKey(options.capsuleKey)
+    }
+
     // Fallback: Web Speech API
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = "es-ES"
       utterance.rate = 0.96
       utterance.pitch = 1.0
-      utterance.onend = () => setIsSpeaking(false)
-      utterance.onerror = () => setIsSpeaking(false)
+      utterance.onend = () => {
+        setIsSpeaking(false)
+        setPlayingCapsuleKey(null)
+      }
+      utterance.onerror = () => {
+        setIsSpeaking(false)
+        setPlayingCapsuleKey(null)
+      }
       window.speechSynthesis.speak(utterance)
     } else {
       setIsSpeaking(false)
+      setPlayingCapsuleKey(null)
     }
   }
 
@@ -162,8 +218,11 @@ export function VoiceCompanion({
         )
       }
 
-      if (Array.isArray(data.highlightedNodeIds)) {
-        onHighlightNodes(data.highlightedNodeIds)
+      const highlightedNodeIds: string[] = Array.isArray(data.highlightedNodeIds)
+        ? data.highlightedNodeIds
+        : []
+      if (highlightedNodeIds.length > 0) {
+        onHighlightNodes(highlightedNodeIds)
       }
 
       const hawkingEmotions: HawkingEmotionSummary[] = Array.isArray(data.hawkingEmotions)
@@ -177,6 +236,7 @@ export function VoiceCompanion({
         id: `ai-${Date.now()}`,
         role: "assistant",
         content: data.reply || "Estoy aquí contigo. Explora los nodos que acabo de iluminar.",
+        highlightedNodeIds,
         videoIds: Array.isArray(data.suggestedVideoIds) ? data.suggestedVideoIds : [],
         isUrgent: Boolean(data.isUrgent),
         hawkingEmotions,
@@ -253,21 +313,56 @@ export function VoiceCompanion({
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            if (voiceEnabled) stopSpeaking()
-            setVoiceEnabled(!voiceEnabled)
-          }}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition ${
-            voiceEnabled
-              ? "bg-sky-500/15 border-sky-400/35 text-sky-200"
-              : "bg-slate-900 border-slate-700 text-slate-400"
-          }`}
-          title={voiceEnabled ? "Silenciar voz" : "Activar voz"}
-        >
-          {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          <span>{voiceEnabled ? "Voz activa" : "Silencio"}</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border bg-slate-900/90 border-sky-400/25 text-sky-100 hover:border-sky-400/45 transition">
+            <AudioLines className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+            <span className="sr-only">Seleccionar voz</span>
+            <select
+              value={selectedVoiceId}
+              onChange={(e) => handleVoiceChange(e.target.value)}
+              aria-label="Seleccionar voz"
+              className="bg-transparent text-xs text-sky-100 focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[180px]"
+            >
+              <optgroup label="Voces femeninas" className="bg-slate-950 text-slate-200">
+                {VOICE_OPTIONS.filter((v) => v.gender === "female").map((voice) => (
+                  <option key={voice.id} value={voice.id} className="bg-slate-950 text-slate-100">
+                    {voice.shortName} · {voice.badge}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Voces neutras" className="bg-slate-950 text-slate-200">
+                {VOICE_OPTIONS.filter((v) => v.gender === "neutral").map((voice) => (
+                  <option key={voice.id} value={voice.id} className="bg-slate-950 text-slate-100">
+                    {voice.shortName} · {voice.badge}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Voces masculinas" className="bg-slate-950 text-slate-200">
+                {VOICE_OPTIONS.filter((v) => v.gender === "male").map((voice) => (
+                  <option key={voice.id} value={voice.id} className="bg-slate-950 text-slate-100">
+                    {voice.shortName} · {voice.badge}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+
+          <button
+            onClick={() => {
+              if (voiceEnabled) stopSpeaking()
+              setVoiceEnabled(!voiceEnabled)
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition ${
+              voiceEnabled
+                ? "bg-sky-500/15 border-sky-400/35 text-sky-200"
+                : "bg-slate-900 border-slate-700 text-slate-400"
+            }`}
+            title={voiceEnabled ? "Silenciar voz" : "Activar voz"}
+          >
+            {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{voiceEnabled ? "Voz activa" : "Silencio"}</span>
+          </button>
+        </div>
       </div>
 
       {/* Mapa cromático de Hawking en vivo */}
@@ -339,6 +434,31 @@ export function VoiceCompanion({
                 </div>
               )}
 
+              {msg.highlightedNodeIds && msg.highlightedNodeIds.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-slate-400">Nodos iluminados:</span>
+                  {msg.highlightedNodeIds
+                    .map((id) => NEURAL_NODES.find((n) => n.id === id))
+                    .filter((n): n is NonNullable<typeof n> => Boolean(n))
+                    .map((node) => (
+                      <button
+                        key={node.id}
+                        type="button"
+                        onClick={() => onSelectNodeId?.(node.id)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/40 text-sky-100 transition cursor-pointer"
+                        title={`Ver ficha de ${node.name} (${node.discipline})`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: node.color }}
+                        />
+                        <span className="font-medium">{node.name.split(" (")[0]}</span>
+                        <span className="text-sky-300/80 text-[10px]">· {node.discipline.split(" & ")[0]}</span>
+                      </button>
+                    ))}
+                </div>
+              )}
+
               {/* Urgent SOS callout */}
               {msg.isUrgent && (
                 <button
@@ -354,26 +474,55 @@ export function VoiceCompanion({
               {videos.length > 0 && (
                 <div className="mt-2 w-full max-w-[92%] space-y-2">
                   {videos.map((video) => {
-                    const isOpen = expandedVideoId === `${msg.id}-${video.id}`
+                    const capsuleKey = `${msg.id}-${video.id}`
+                    const isOpen = expandedVideoId === capsuleKey
+                    const isThisLoading = loadingCapsuleKey === capsuleKey
+                    const isThisPlaying = playingCapsuleKey === capsuleKey
                     return (
                       <div
                         key={video.id}
                         className="p-3 rounded-xl bg-sky-950/50 border border-sky-400/25 text-xs space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedVideoId(isOpen ? null : capsuleKey)}
+                            className="text-left flex-1 min-w-0"
+                          >
                             <span className="text-[10px] uppercase tracking-wider text-sky-300">
                               Cápsula {video.category} · {video.duration}
+                              {isThisPlaying ? " · Escuchando" : isThisLoading ? " · Preparando voz..." : ""}
                             </span>
                             <p className="font-medium text-white">{video.title}</p>
-                          </div>
+                          </button>
                           <button
-                            onClick={() =>
-                              setExpandedVideoId(isOpen ? null : `${msg.id}-${video.id}`)
-                            }
-                            className="p-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 transition"
+                            type="button"
+                            onClick={() => {
+                              if (isThisPlaying || isThisLoading) {
+                                stopSpeaking()
+                              } else {
+                                setExpandedVideoId(capsuleKey)
+                                speakText(buildCapsuleNarration(video), {
+                                  force: true,
+                                  capsuleKey,
+                                })
+                              }
+                            }}
+                            className={`p-2 rounded-lg transition shrink-0 ${
+                              isThisPlaying
+                                ? "bg-sky-400/30 border border-sky-300 text-white shadow-[0_0_12px_rgba(56,189,248,0.45)]"
+                                : "bg-sky-500/20 hover:bg-sky-500/30 text-sky-200"
+                            }`}
+                            title={isThisPlaying ? "Detener guía" : "Escuchar guía"}
+                            aria-label={isThisPlaying ? "Detener guía" : "Escuchar guía"}
                           >
-                            <Play className="w-3.5 h-3.5" />
+                            {isThisLoading ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : isThisPlaying ? (
+                              <Square className="w-3.5 h-3.5 fill-current" />
+                            ) : (
+                              <Play className="w-3.5 h-3.5" />
+                            )}
                           </button>
                         </div>
                         {isOpen && (

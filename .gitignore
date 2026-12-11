@@ -47,3 +47,4 @@ next-env.d.ts
 .venv
 .next
 .env.local
+.cache/

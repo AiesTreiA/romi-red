@@ -169,11 +169,10 @@ export function NeuralCanopy({
 
         {/* Spectral connections between nodes */}
         {edges.map(({ from, to, id }) => {
-          const isActive =
-            highlightedNodeIds.includes(from.id) ||
-            highlightedNodeIds.includes(to.id) ||
-            selectedNodeId === from.id ||
-            selectedNodeId === to.id
+          const fromLit = highlightedNodeIds.includes(from.id) || selectedNodeId === from.id
+          const toLit = highlightedNodeIds.includes(to.id) || selectedNodeId === to.id
+          const bothLit = fromLit && toLit
+          const oneLit = fromLit || toLit
 
           const midX = (from.x + to.x) / 2
           const midY = (from.y + to.y) / 2 - 3.5
@@ -185,12 +184,12 @@ export function NeuralCanopy({
                 d={pathD}
                 fill="none"
                 stroke={`url(#edge-grad-${id})`}
-                strokeWidth={isActive ? "0.55" : "0.24"}
-                strokeOpacity={isActive ? 0.88 : 0.3}
-                filter={isActive ? "url(#neuralGlow)" : undefined}
+                strokeWidth={bothLit ? "0.6" : oneLit ? "0.35" : "0.2"}
+                strokeOpacity={bothLit ? 0.92 : oneLit ? 0.38 : 0.18}
+                filter={bothLit ? "url(#neuralGlow)" : undefined}
                 className="transition-all duration-500"
               />
-              {isActive && (
+              {bothLit && (
                 <circle r="0.6" fill="#f8fafc" filter="url(#neuralGlow)">
                   <animateMotion dur="2.6s" repeatCount="indefinite" path={pathD} />
                 </circle>
@@ -205,14 +204,16 @@ export function NeuralCanopy({
           const isSelected = selectedNodeId === node.id
           const isSosLit = sosMode && node.availableForSos
           const lit = isHighlighted || isSelected || isSosLit
-          const radius = lit ? 2.25 : 1.75
+          const hasAnyLit = highlightedNodeIds.length > 0 || Boolean(selectedNodeId) || sosMode
+          const radius = lit ? 2.35 : 1.65
           const ringColor = node.availableForSos && sosMode ? "#34d399" : node.color
 
           return (
             <g
               key={node.id}
               onClick={() => onSelectNode(node)}
-              className="cursor-pointer group"
+              opacity={lit || !hasAnyLit ? 1 : 0.45}
+              className="cursor-pointer group transition-opacity duration-300"
             >
               {/* Expanding bioluminescent pulse ring */}
               {lit && (
@@ -246,7 +247,7 @@ export function NeuralCanopy({
                 cy={node.y}
                 r={lit ? radius + 1.6 : radius + 0.9}
                 fill={node.color}
-                opacity={lit ? 0.24 : 0.14}
+                opacity={lit ? 0.28 : 0.12}
               />
 
               {/* Core node star */}

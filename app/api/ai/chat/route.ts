@@ -89,33 +89,55 @@ Responde SIEMPRE en formato JSON válido con exactamente esta estructura (sin ma
 }`
 }
 
+const VALID_NODE_IDS = new Set(NEURAL_NODES.map((n) => n.id))
+
+function buildLocalReply(fallbackMatch: ReturnType<typeof matchNodesAndVideos>): string {
+  const matchedNodes = NEURAL_NODES.filter((n) => fallbackMatch.nodeIds.includes(n.id))
+  const names = matchedNodes.map((n) => n.name).join(" y ")
+  return fallbackMatch.isUrgent
+    ? `Estoy aquí contigo. Respira suave conmigo un segundo; encendí en la red a ${names} que pueden acompañarte, y tienes el Espacio S.O.S. abierto con personas disponibles ahora mismo y una guía breve de regulación abajo.`
+    : `Gracias por compartirlo. Acabo de iluminar en la red a ${names}, que pueden acompañarte con lo que estás viviendo. Puedes hacer clic en cualquiera de esos nodos para ver su enfoque o seguir conversando conmigo aquí.`
+}
+
+function sanitizeNodeIds(ids: unknown, fallbackIds: string[]): string[] {
+  if (!Array.isArray(ids)) return fallbackIds
+  const valid = ids.filter((id): id is string => typeof id === "string" && VALID_NODE_IDS.has(id))
+  return valid.length > 0 ? valid : fallbackIds
+}
+
 function safeParseAiJson(
   rawText: string,
   fallbackMatch: ReturnType<typeof matchNodesAndVideos>,
   lastUserMessage: string
 ): Omit<AiStructuredResponse, "provider"> {
+  const trimmedRaw = rawText.trim()
   try {
-    const cleaned = rawText
+    const cleaned = trimmedRaw
       .replace(/^```json\s*/i, "")
       .replace(/^```\s*/i, "")
       .replace(/\s*```$/i, "")
       .trim()
     const parsed = JSON.parse(cleaned)
+    const highlightedNodeIds = sanitizeNodeIds(parsed.highlightedNodeIds, fallbackMatch.nodeIds)
+    const isUrgent = typeof parsed.isUrgent === "boolean" ? parsed.isUrgent : fallbackMatch.isUrgent
+    const reply =
+      typeof parsed.reply === "string" && parsed.reply.trim()
+        ? parsed.reply.trim()
+        : buildLocalReply({ ...fallbackMatch, nodeIds: highlightedNodeIds, isUrgent })
+
     return {
-      reply: typeof parsed.reply === "string" && parsed.reply.trim() ? parsed.reply.trim() : rawText.trim(),
-      highlightedNodeIds:
-        Array.isArray(parsed.highlightedNodeIds) && parsed.highlightedNodeIds.length > 0
-          ? parsed.highlightedNodeIds
-          : fallbackMatch.nodeIds,
+      reply,
+      highlightedNodeIds,
       suggestedVideoIds: Array.isArray(parsed.suggestedVideoIds)
         ? parsed.suggestedVideoIds
         : fallbackMatch.videoIds,
-      isUrgent: typeof parsed.isUrgent === "boolean" ? parsed.isUrgent : fallbackMatch.isUrgent,
+      isUrgent,
       hawkingEmotions: resolveHawkingEmotions(parsed.hawkingEmotionIds, lastUserMessage).map(toEmotionSummary),
     }
   } catch {
+    const looksLikeBrokenJson = trimmedRaw.startsWith("{") || trimmedRaw.startsWith("[")
     return {
-      reply: rawText.trim(),
+      reply: trimmedRaw && !looksLikeBrokenJson ? trimmedRaw : buildLocalReply(fallbackMatch),
       highlightedNodeIds: fallbackMatch.nodeIds,
       suggestedVideoIds: fallbackMatch.videoIds,
       isUrgent: fallbackMatch.isUrgent,
@@ -152,7 +174,12 @@ async function callDeepSeek(messages: ChatMessage[], systemPrompt: string): Prom
   }
 
   const data = await res.json()
-  return data?.choices?.[0]?.message?.content || ""
+  const content = data?.choices?.[0]?.message?.content
+  if (typeof content !== "string" || !content.trim()) {
+    const finishReason = data?.choices?.[0]?.finish_reason || "unknown"
+    throw new Error(`DeepSeek returned empty content (finish_reason: ${finishReason})`)
+  }
+  return content
 }
 
 async function callGemini(messages: ChatMessage[], systemPrompt: string): Promise<string> {
@@ -186,7 +213,12 @@ async function callGemini(messages: ChatMessage[], systemPrompt: string): Promis
   }
 
   const data = await res.json()
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text || ""
+  const content = data?.candidates?.[0]?.content?.parts?.[0]?.text
+  if (typeof content !== "string" || !content.trim()) {
+    const finishReason = data?.candidates?.[0]?.finishReason || "unknown"
+    throw new Error(`Gemini returned empty content (finishReason: ${finishReason})`)
+  }
+  return content
 }
 
 export async function POST(req: Request) {
@@ -203,44 +235,39 @@ export async function POST(req: Request) {
     const hasDeepSeek = Boolean(process.env.DEEPSEEK_API_KEY)
     const hasGemini = Boolean(process.env.GEMINI_API_KEY)
 
-    let provider: "deepseek" | "gemini" | "local-fallback" = "local-fallback"
-    if (preferredProvider === "deepseek" && hasDeepSeek) {
-      provider = "deepseek"
-    } else if (preferredProvider === "gemini" && hasGemini) {
-      provider = "gemini"
-    } else if (hasDeepSeek) {
-      provider = "deepseek"
-    } else if (hasGemini) {
-      provider = "gemini"
+    const providerOrder: Array<"deepseek" | "gemini"> = []
+    if (preferredProvider === "gemini") {
+      if (hasGemini) providerOrder.push("gemini")
+      if (hasDeepSeek) providerOrder.push("deepseek")
+    } else {
+      if (hasDeepSeek) providerOrder.push("deepseek")
+      if (hasGemini) providerOrder.push("gemini")
     }
 
-    if (provider === "deepseek") {
-      const raw = await callDeepSeek(messages, systemPrompt)
-      const parsed = safeParseAiJson(raw, fallbackMatch, lastUserMessage)
-      return NextResponse.json({ ...parsed, provider })
+    let lastProviderError = ""
+    for (const provider of providerOrder) {
+      try {
+        const raw =
+          provider === "deepseek"
+            ? await callDeepSeek(messages, systemPrompt)
+            : await callGemini(messages, systemPrompt)
+        const parsed = safeParseAiJson(raw, fallbackMatch, lastUserMessage)
+        return NextResponse.json({ ...parsed, provider })
+      } catch (err) {
+        lastProviderError = err instanceof Error ? err.message.slice(0, 120) : "Error de proveedor"
+        console.warn(`[/api/ai/chat] ${provider} fallback:`, lastProviderError)
+      }
     }
 
-    if (provider === "gemini") {
-      const raw = await callGemini(messages, systemPrompt)
-      const parsed = safeParseAiJson(raw, fallbackMatch, lastUserMessage)
-      return NextResponse.json({ ...parsed, provider })
-    }
-
-    // Local empathetic fallback when no API key is configured yet
-    const matchedNodes = NEURAL_NODES.filter((n) => fallbackMatch.nodeIds.includes(n.id))
-    const names = matchedNodes.map((n) => n.name).join(" y ")
-    const reply = fallbackMatch.isUrgent
-      ? `Estoy aquí contigo. Respira suave conmigo un segundo; encendí en la red a ${names} que pueden acompañarte, y tienes el Espacio S.O.S. abierto con personas disponibles ahora mismo y una guía breve de regulación abajo.`
-      : `Gracias por compartirlo. Acabo de iluminar en la copa de la red a ${names}, que resuenan mucho con lo que estás viviendo. Puedes explorar cada nodo cuando quieras o seguir conversando conmigo aquí.`
-
+    // Local empathetic fallback when no API key is configured or providers failed/filtered
     const response = {
-      reply,
+      reply: buildLocalReply(fallbackMatch),
       highlightedNodeIds: fallbackMatch.nodeIds,
       suggestedVideoIds: fallbackMatch.videoIds,
       isUrgent: fallbackMatch.isUrgent,
       hawkingEmotions: classifyHawkingEmotions(lastUserMessage).map(toEmotionSummary),
       provider: "local-fallback" as const,
-      debugReason: "Sin claves DEEPSEEK_API_KEY / GEMINI_API_KEY en este entorno",
+      debugReason: lastProviderError || "Sin claves DEEPSEEK_API_KEY / GEMINI_API_KEY en este entorno",
     }
 
     return NextResponse.json(response)
